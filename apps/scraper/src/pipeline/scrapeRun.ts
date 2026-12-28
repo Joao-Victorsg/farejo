@@ -71,7 +71,20 @@ export async function runPlatformScrape(
     scope,
   };
   const evaluated = evaluateSanity(actual, baseline);
-  const verdict = zoomResetAt === undefined ? evaluated : enforceZoomSanity(evaluated, actual, useVerifiedReference);
+  const confirmedEmptyZoomDirectory =
+    platformId === "zoom" &&
+    scope === "full" &&
+    scrapeResult.scope.kind === "full" &&
+    scrapeResult.declaredTotal === 0 &&
+    scrapeResult.rawCount === 0 &&
+    scrapeResult.offers.length === 0 &&
+    actual.parseErrors === 0 &&
+    scrapeResult.softBlocks === 0;
+  const verdict = confirmedEmptyZoomDirectory
+    ? { verdict: "ok", tripped: null, coldStart: evaluated.coldStart } satisfies SanityVerdict
+    : zoomResetAt === undefined
+      ? evaluated
+      : enforceZoomSanity(evaluated, actual, useVerifiedReference);
 
   if (verdict.verdict === "ok") {
     // T11/#23: sincroniza crawl_state (tier/store_id) e restringe a desativação por
