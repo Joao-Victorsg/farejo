@@ -70,7 +70,7 @@ describe("Zoom verified baseline transition", () => {
 
   it.each([
     ["active offers collapse", result(8), 0, "rule2_active_offers"],
-    ["empty offers", result(0), 0, "rule2_active_offers"],
+    ["empty offers without an authoritative empty directory", result(0), 0, "rule2_active_offers"],
     ["store coverage collapses", result(15, 100), 0, "rule1_offers_found"],
     ["parse errors", result(15), 19, "rule3_parse_errors"],
     ["an offer cannot be parsed during the transition", result(15), 1, "rule3_parse_errors"],
@@ -80,6 +80,30 @@ describe("Zoom verified baseline transition", () => {
     const { client, writes } = setup([], errors);
     expect(await runPlatformScrape(client, "zoom", scrape, postChange))
       .toMatchObject({ status: "suspicious", tripped: rule });
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it("accepts an authoritative empty Zoom directory with no parse or block signals", async () => {
+    const { client, writes, records } = setup();
+    const scrape = result(0, 0, 0);
+
+    expect(await runPlatformScrape(client, "zoom", scrape, postChange))
+      .toMatchObject({ status: "ok", offersWritten: 0, parseErrors: 0, tripped: null });
+    expect(writes).toHaveBeenCalledOnce();
+    expect(JSON.parse(records.mock.calls[0]?.[0].notes)).toMatchObject({
+      verdict: "ok",
+      actual: { offers_found: 0, active_offers: 0, declared_total: 0, parse_errors: 0, soft_blocks: 0 },
+    });
+  });
+
+  it.each([
+    ["declared and raw counts differ", result(0, 1, 0), 0],
+    ["declared count is missing", result(0, 0, null), 0],
+    ["a parse error exists", result(0, 0, 0), 1],
+  ] as const)("does not accept an empty Zoom result when %s", async (_, scrape, errors) => {
+    const { client, writes } = setup([], errors);
+    expect(await runPlatformScrape(client, "zoom", scrape, postChange))
+      .toMatchObject({ status: "suspicious" });
     expect(writes).not.toHaveBeenCalled();
   });
 
